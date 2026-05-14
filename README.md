@@ -1,0 +1,2 @@
+# OPSMIND
+ai seekho hackathon

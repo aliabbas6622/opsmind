@@ -1,0 +1,7 @@
+backend/__pycache__
+backend/venv
+backend/.venv
+.env
+backend/.env
+frontend/.env
+*.log

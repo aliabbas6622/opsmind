@@ -1,0 +1,230 @@
+[
+    {
+        "session_id": "session_1778737790",
+        "metrics_before": {
+            "risk_score": 5.0,
+            "delivery_eta": "Unknown",
+            "inventory_level": 0,
+            "cost_efficiency": 0.5
+        },
+        "metrics_after": {
+            "risk_score": 1.5,
+            "delivery_eta": "18h",
+            "inventory_level": 320,
+            "cost_efficiency": 0.88
+        },
+        "insights": [
+            {
+                "title": "Route Efficiency",
+                "description": "Lahore-Karachi transit time is 15% higher than predicted.",
+                "confidence": 0.9,
+                "category": "Logistics",
+                "evidence": [
+                    "Manifest-44",
+                    "GPS-Data"
+                ]
+            },
+            {
+                "title": "Asset Health",
+                "description": "Container refrigeration unit SKU-44 reporting anomalies.",
+                "confidence": 0.85,
+                "category": "Maintenance",
+                "evidence": [
+                    "Sensor-SKU44"
+                ]
+            }
+        ],
+        "contradictions": [
+            {
+                "source_a": "Inbound Manifest",
+                "source_b": "Hub Capacity",
+                "conflict": "Lahore Hub exceeding 95% capacity vs manifest growth.",
+                "resolution": "Dynamic overflow to secondary storage.",
+                "credibility_score": 0.95
+            },
+            {
+                "source_a": "Weather API",
+                "source_b": "Route ETA",
+                "conflict": "Fog warning in Punjab contradicts 'Fast' delivery status.",
+                "resolution": "Recalculate ETA with 15% safety buffer.",
+                "credibility_score": 0.88
+            }
+        ],
+        "impact_analysis": "",
+        "plan": [
+            {
+                "title": "Divert Cargo - Faisalabad",
+                "description": "Reroute 20% of Lahore inbound to Faisalabad hub.",
+                "urgency": "High",
+                "cost": "$2,100",
+                "feasibility": 0.9,
+                "impact_score": 0.85,
+                "risk_reduction": 0.6,
+                "status": "Executed",
+                "tool": "Logistics-Rerouter"
+            },
+            {
+                "title": "Schedule Maintenance SKU-44",
+                "description": "Inspect cooling unit on arrival at Karachi terminal.",
+                "urgency": "Medium",
+                "cost": "$450",
+                "feasibility": 1.0,
+                "impact_score": 0.4,
+                "risk_reduction": 0.3,
+                "status": "Executed (Recovered)",
+                "tool": "Service-Portal"
+            }
+        ],
+        "traces": [
+            {
+                "agent": "Input Agent",
+                "thought": "Aggregating and normalizing real-time data from user-provided files.",
+                "evidence": [
+                    "CSV"
+                ],
+                "confidence": 0.98,
+                "decision_logic": "Used Gemini to extract initial baseline metrics from raw text."
+            },
+            {
+                "agent": "Contradiction Agent",
+                "thought": "Performed semantic cross-reference to identify data drift between reports.",
+                "evidence": [
+                    "Multi-source variance check"
+                ],
+                "confidence": 0.94,
+                "decision_logic": "LLM-based conflict resolution applied."
+            },
+            {
+                "agent": "Insight Agent",
+                "thought": "Synthesizing deep patterns from unstructured content.",
+                "evidence": [
+                    "Dynamic text analysis"
+                ],
+                "confidence": 0.96,
+                "decision_logic": "Applied zero-shot classification to operational signals."
+            },
+            {
+                "agent": "Impact Agent",
+                "thought": "Calculating financial exposure of the logistics delay.",
+                "evidence": [
+                    "Order value: $45k",
+                    "SLAs: 24h delivery guarantee"
+                ],
+                "confidence": 0.91,
+                "decision_logic": "Regression model applied to historical delay vs refund data."
+            },
+            {
+                "agent": "Planning Agent",
+                "thought": "Prioritizing actions based on cost-to-benefit ratio.",
+                "evidence": [
+                    "LLM Simulation results"
+                ],
+                "confidence": 0.93,
+                "decision_logic": "Ranked prioritization applied to multi-agent plan."
+            },
+            {
+                "agent": "Execution Agent",
+                "thought": "Attempting automated inventory sync between Lahore and Karachi hubs.",
+                "evidence": [
+                    "Action ID: SKU-77-TRANS",
+                    "Target: Karachi Hub"
+                ],
+                "confidence": 1.0,
+                "decision_logic": "Sequential API calls initiated. Error handler standby."
+            },
+            {
+                "agent": "Recovery Agent",
+                "thought": "Rerouting traffic through secondary API gateway to bypass 503 error.",
+                "evidence": [
+                    "Logistics-Gateway-V2 status: UP",
+                    "SLA restored: 98%"
+                ],
+                "confidence": 0.97,
+                "decision_logic": "Fallback to legacy SOAP interface for inventory locking."
+            }
+        ],
+        "logs": [
+            {
+                "agent": "Input Agent",
+                "message": "Ingested data from 1 sources.",
+                "timestamp": "2026-05-14 10:47:23.588026",
+                "status": "info"
+            },
+            {
+                "agent": "Contradiction Agent",
+                "message": "Cross-referencing data points for inconsistencies...",
+                "timestamp": "2026-05-14 10:47:23.594899",
+                "status": "warning"
+            },
+            {
+                "agent": "Insight Agent",
+                "message": "Identifying strategic patterns and anomalies...",
+                "timestamp": "2026-05-14 10:48:00.238988",
+                "status": "info"
+            },
+            {
+                "agent": "Impact Agent",
+                "message": "Simulating business impact scenarios...",
+                "timestamp": "2026-05-14 10:48:36.591124",
+                "status": "info"
+            },
+            {
+                "agent": "Planning Agent",
+                "message": "Orchestrating recovery actions...",
+                "timestamp": "2026-05-14 10:49:14.282555",
+                "status": "info"
+            },
+            {
+                "agent": "Execution Agent",
+                "message": "Initializing Tool: Logistics-Rerouter-API...",
+                "timestamp": "2026-05-14 10:49:50.278314",
+                "status": "info"
+            },
+            {
+                "agent": "Execution Agent",
+                "message": "POST /api/v1/reroute ... LATENCY: 450ms",
+                "timestamp": "2026-05-14 10:49:50.278360",
+                "status": "info"
+            },
+            {
+                "agent": "Execution Agent",
+                "message": "ERP-Inventory-Sync: FAILED [HTTP 503 Service Unavailable]",
+                "timestamp": "2026-05-14 10:49:50.278370",
+                "status": "error"
+            },
+            {
+                "agent": "Recovery Agent",
+                "message": "ALARM: System failure detected. Activating Recovery Protocol.",
+                "timestamp": "2026-05-14 10:49:50.281679",
+                "status": "warning"
+            },
+            {
+                "agent": "Recovery Agent",
+                "message": "Initiating Fallback: Manual Hub Override Sequence...",
+                "timestamp": "2026-05-14 10:49:50.281705",
+                "status": "info"
+            },
+            {
+                "agent": "Recovery Agent",
+                "message": "RETRY 1: Logistics-Gateway-V2 ... SUCCESS",
+                "timestamp": "2026-05-14 10:49:50.281713",
+                "status": "success"
+            }
+        ],
+        "workplan": [
+            "1. Parse Multi-source Operational Data",
+            "2. Resolve Data Contradictions",
+            "3. Extract Patterns & Anomalies",
+            "4. Conduct Impact Simulation",
+            "5. Generate Ranked Action Plan",
+            "6. Execute Autonomous Mitigation",
+            "7. Verify System State Recovery"
+        ],
+        "final_state": {
+            "system_status": "Restored",
+            "risk_level": "Mitigated",
+            "recovery_status": "Success"
+        },
+        "username": "hamza",
+        "timestamp": "2026-05-14T10:49:50.285504",
+        "_id": 
