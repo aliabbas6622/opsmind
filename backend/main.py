@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Request
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -7,7 +7,7 @@ import uvicorn
 import json
 import asyncio
 from datetime import datetime
-from graph import run_ops_pipeline, call_llm
+from graph import run_ops_pipeline, call_llm, create_ops_graph
 from motor.motor_asyncio import AsyncIOMotorClient
 # pyrefly: ignore [missing-import]
 from passlib.context import CryptContext
@@ -159,6 +159,7 @@ class PipelineResponse(BaseModel):
     workplan: List[str]
     constraint_results: List[Dict[str, Any]]
     final_state: Dict[str, Any]
+    state_change_record: Optional[Dict[str, Any]] = None
 
 # Auth Helpers
 def get_password_hash(password):
@@ -212,120 +213,200 @@ async def get_history(username: str):
 async def root():
     return {"message": "OPSMIND AI Backend Active"}
 
+async def format_and_save_pipeline_response(result: Dict[str, Any], username: str) -> PipelineResponse:
+    # Robust conversion of result dict to Pydantic models
+    def safe_float(v, default=0.0):
+        if v is None: return default
+        if isinstance(v, (int, float)): return float(v)
+        try:
+            # Handle strings like "80%", "0.8", "High"
+            s = str(v).replace('%', '').strip()
+            if s.lower() == 'high': return 0.9
+            if s.lower() == 'medium': return 0.5
+            if s.lower() == 'low': return 0.2
+            return float(s)
+        except:
+            return default
+
+    def safe_metric(m):
+        if not isinstance(m, dict): return MetricState(risk_score=0.0, delivery_eta="N/A", inventory_level=0, cost_efficiency=0.0)
+        return MetricState(
+            risk_score=safe_float(m.get('risk_score', 0.0)),
+            delivery_eta=str(m.get('delivery_eta', "N/A")),
+            inventory_level=int(safe_float(m.get('inventory_level', 0))),
+            cost_efficiency=safe_float(m.get('cost_efficiency', 0.0))
+        )
+
+    response = PipelineResponse(
+        session_id=f"session_{int(datetime.now().timestamp())}",
+        metrics_before=safe_metric(result.get('metrics_before')),
+        metrics_after=safe_metric(result.get('metrics_after')) if result.get('metrics_after') else None,
+        insights=[Insight(
+            title=str(i.get('title', 'Insight')),
+            description=str(i.get('description', '')),
+            operational_meaning=str(i.get('operational_meaning', '')),
+            affected_business_area=str(i.get('affected_business_area', '')),
+            confidence=safe_float(i.get('confidence', 0.0)),
+            category=str(i.get('category', 'General')),
+            evidence=list(i.get('evidence', []))
+        ) for i in result.get('insights', []) if isinstance(i, dict)],
+        contradictions=[Contradiction(
+            source_a=str(c.get('source_a', '')),
+            source_b=str(c.get('source_b', '')),
+            conflict=str(c.get('conflict', '')),
+            resolution_logic=str(c.get('resolution_logic', c.get('resolution', ''))),
+            final_decision=str(c.get('final_decision', '')),
+            credibility_score=safe_float(c.get('credibility_score', 0.0))
+        ) for c in result.get('contradictions', []) if isinstance(c, dict)],
+        impact_analysis=str(result.get('impact', "Analysis complete.")),
+        plan=[ActionItem(
+            title=str(a.get('title', 'Action')),
+            description=str(a.get('description', '')),
+            urgency=str(a.get('urgency', 'Medium')),
+            cost=str(a.get('cost', 'N/A')),
+            owner=str(a.get('owner', 'Operations')),
+            deadline=str(a.get('deadline', 'TBD')),
+            dependency=str(a.get('dependency', 'None')),
+            success_probability=safe_float(a.get('success_probability', 0.9)),
+            feasibility=safe_float(a.get('feasibility', 0.0)),
+            impact_score=safe_float(a.get('impact_score', 0.0)),
+            risk_reduction=safe_float(a.get('risk_reduction', 0.0)),
+            status=str(a.get('status', 'Pending')),
+            tool=str(a.get('tool', 'Manual'))
+        ) for a in result.get('plan', []) if isinstance(a, dict)],
+        traces=[AgentTrace(
+            agent=str(t.get('agent', 'Unknown')),
+            thought=str(t.get('thought', '')),
+            evidence=list(t.get('evidence', [])),
+            confidence=safe_float(t.get('confidence', 0.0)),
+            decision_logic=str(t.get('decision_logic', ''))
+        ) for t in result.get('traces', []) if isinstance(t, dict)],
+        logs=[AgentLog(
+            agent=str(l.get('agent', 'System')),
+            message=str(l.get('message', '')),
+            timestamp=str(l.get('timestamp', '')),
+            status=str(l.get('status', 'info'))
+        ) for l in result.get('logs', []) if isinstance(l, dict)],
+        workplan=list(result.get('workplan', [])) if isinstance(result.get('workplan'), list) else [],
+        constraint_results=list(result.get('constraint_results', [])) if isinstance(result.get('constraint_results'), list) else [],
+        final_state={
+            "system_status": "Restored",
+            "risk_level": "Mitigated",
+            "recovery_status": "Success",
+            "operational_health": safe_float(result.get('operational_health', 0.94))
+        }
+    )
+    
+    # Save to history
+    try:
+        # Safe serialization for MongoDB/Local Backup
+        def json_serialize(obj):
+            if isinstance(obj, datetime): return obj.isoformat()
+            return str(obj)
+            
+        dumped_data = response.model_dump()
+        history_entry = json.loads(json.dumps(dumped_data, default=json_serialize))
+        history_entry["username"] = username
+        history_entry["timestamp"] = datetime.now().isoformat()
+        
+        await db.history.insert_one(history_entry)
+        local_backup("history_backup.json", history_entry)
+    except Exception as save_err:
+        print(f"SAVE ERROR: {save_err}")
+        # Don't fail the request if history save fails
+        
+    return response
+
 @app.post("/pipeline/process", response_model=PipelineResponse)
 async def process_pipeline(data: Dict[str, Any]):
     try:
         username = data.get("username", "anonymous")
         print(f"DEBUG: Received pipeline request from {username}")
         result = await run_ops_pipeline(data)
-        
-        # Robust conversion of result dict to Pydantic models
-        def safe_float(v, default=0.0):
-            if v is None: return default
-            if isinstance(v, (int, float)): return float(v)
-            try:
-                # Handle strings like "80%", "0.8", "High"
-                s = str(v).replace('%', '').strip()
-                if s.lower() == 'high': return 0.9
-                if s.lower() == 'medium': return 0.5
-                if s.lower() == 'low': return 0.2
-                return float(s)
-            except:
-                return default
-
-        def safe_metric(m):
-            if not isinstance(m, dict): return MetricState(risk_score=0.0, delivery_eta="N/A", inventory_level=0, cost_efficiency=0.0)
-            return MetricState(
-                risk_score=safe_float(m.get('risk_score', 0.0)),
-                delivery_eta=str(m.get('delivery_eta', "N/A")),
-                inventory_level=int(safe_float(m.get('inventory_level', 0))),
-                cost_efficiency=safe_float(m.get('cost_efficiency', 0.0))
-            )
-
-        response = PipelineResponse(
-            session_id=f"session_{int(datetime.now().timestamp())}",
-            metrics_before=safe_metric(result.get('metrics_before')),
-            metrics_after=safe_metric(result.get('metrics_after')) if result.get('metrics_after') else None,
-            insights=[Insight(
-                title=str(i.get('title', 'Insight')),
-                description=str(i.get('description', '')),
-                operational_meaning=str(i.get('operational_meaning', '')),
-                affected_business_area=str(i.get('affected_business_area', '')),
-                confidence=safe_float(i.get('confidence', 0.0)),
-                category=str(i.get('category', 'General')),
-                evidence=list(i.get('evidence', []))
-            ) for i in result.get('insights', []) if isinstance(i, dict)],
-            contradictions=[Contradiction(
-                source_a=str(c.get('source_a', '')),
-                source_b=str(c.get('source_b', '')),
-                conflict=str(c.get('conflict', '')),
-                resolution_logic=str(c.get('resolution_logic', c.get('resolution', ''))),
-                final_decision=str(c.get('final_decision', '')),
-                credibility_score=safe_float(c.get('credibility_score', 0.0))
-            ) for c in result.get('contradictions', []) if isinstance(c, dict)],
-            impact_analysis=str(result.get('impact', "Analysis complete.")),
-            plan=[ActionItem(
-                title=str(a.get('title', 'Action')),
-                description=str(a.get('description', '')),
-                urgency=str(a.get('urgency', 'Medium')),
-                cost=str(a.get('cost', 'N/A')),
-                owner=str(a.get('owner', 'Operations')),
-                deadline=str(a.get('deadline', 'TBD')),
-                dependency=str(a.get('dependency', 'None')),
-                success_probability=safe_float(a.get('success_probability', 0.9)),
-                feasibility=safe_float(a.get('feasibility', 0.0)),
-                impact_score=safe_float(a.get('impact_score', 0.0)),
-                risk_reduction=safe_float(a.get('risk_reduction', 0.0)),
-                status=str(a.get('status', 'Pending')),
-                tool=str(a.get('tool', 'Manual'))
-            ) for a in result.get('plan', []) if isinstance(a, dict)],
-            traces=[AgentTrace(
-                agent=str(t.get('agent', 'Unknown')),
-                thought=str(t.get('thought', '')),
-                evidence=list(t.get('evidence', [])),
-                confidence=safe_float(t.get('confidence', 0.0)),
-                decision_logic=str(t.get('decision_logic', ''))
-            ) for t in result.get('traces', []) if isinstance(t, dict)],
-            logs=[AgentLog(
-                agent=str(l.get('agent', 'System')),
-                message=str(l.get('message', '')),
-                timestamp=str(l.get('timestamp', '')),
-                status=str(l.get('status', 'info'))
-            ) for l in result.get('logs', []) if isinstance(l, dict)],
-            workplan=list(result.get('workplan', [])) if isinstance(result.get('workplan'), list) else [],
-            constraint_results=list(result.get('constraint_results', [])) if isinstance(result.get('constraint_results'), list) else [],
-            final_state={
-                "system_status": "Restored",
-                "risk_level": "Mitigated",
-                "recovery_status": "Success",
-                "operational_health": safe_float(result.get('operational_health', 0.94))
-            }
-        )
-        
-        # Save to history
-        try:
-            # Safe serialization for MongoDB/Local Backup
-            def json_serialize(obj):
-                if isinstance(obj, datetime): return obj.isoformat()
-                return str(obj)
-                
-            dumped_data = response.dict()
-            history_entry = json.loads(json.dumps(dumped_data, default=json_serialize))
-            history_entry["username"] = username
-            history_entry["timestamp"] = datetime.now().isoformat()
-            
-            await db.history.insert_one(history_entry)
-            local_backup("history_backup.json", history_entry)
-        except Exception as save_err:
-            print(f"SAVE ERROR: {save_err}")
-            # Don't fail the request if history save fails
-            
-        return response
+        return await format_and_save_pipeline_response(result, username)
     except Exception as e:
         print(f"PIPELINE ERROR: {e}")
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.websocket("/pipeline/stream")
+async def stream_pipeline(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        data = await websocket.receive_json()
+        username = data.get("username", "anonymous")
+        print(f"DEBUG: Received websocket pipeline request from {username}")
+        
+        app_graph = create_ops_graph()
+        initial_state = {
+            "input_data": data,
+            "metrics_before": {},
+            "metrics_after": {},
+            "insights": [],
+            "contradictions": [],
+            "impact": "",
+            "plan": [],
+            "constraint_results": [],
+            "traces": [],
+            "logs": [],
+            "workplan": [],
+            "operational_health": 0.94,
+            "current_agent": "",
+            "error_triggered": False
+        }
+        
+        sent_logs = 0
+        final_state = initial_state
+        
+        async for output in app_graph.astream(initial_state):
+            for node_name, state in output.items():
+                final_state = state
+                logs = state.get("logs", [])
+                
+                while sent_logs < len(logs):
+                    log = logs[sent_logs]
+                    await websocket.send_json({
+                        "type": "log",
+                        "agent": log.get("agent", "System"),
+                        "message": log.get("message", ""),
+                        "status": log.get("status", "info")
+                    })
+                    sent_logs += 1
+                    
+        # Calculate final health score as in run_ops_pipeline
+        final_state["operational_health"] = 0.94
+        metrics_after = final_state.get("metrics_after")
+        if isinstance(metrics_after, dict):
+            risk = metrics_after.get("risk_score", 0) or 0
+            try:
+                risk_float = float(str(risk).replace('%','').strip())
+            except:
+                risk_float = 0
+            final_state["operational_health"] = max(0.0, min(1.0, 1.0 - (risk_float / 100.0)))
+            
+        response = await format_and_save_pipeline_response(final_state, username)
+        
+        response_data = json.loads(response.model_dump_json() if hasattr(response, 'model_dump_json') else json.dumps(response.model_dump()))
+        
+        await websocket.send_json({
+            "type": "complete",
+            "data": response_data
+        })
+        
+    except WebSocketDisconnect:
+        print("DEBUG: WebSocket disconnected")
+    except Exception as e:
+        print(f"PIPELINE STREAM ERROR: {e}")
+        import traceback
+        traceback.print_exc()
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": str(e)
+            })
+        except:
+            pass
 
 @app.post("/chat")
 async def chat_with_file(data: Dict[str, Any]):

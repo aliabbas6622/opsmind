@@ -15,59 +15,66 @@ class ReasoningPanel extends StatelessWidget {
     final provider = context.watch<PipelineProvider>();
 
     if (provider.currentStep < 1) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.accent1.withValues(alpha: 0.2), width: 2),
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 80),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.accent1.withValues(alpha: 0.2), width: 2),
+                ),
+                child: Icon(LucideIcons.loader2, size: 48, color: AppColors.accent1),
               ),
-              child: Icon(LucideIcons.loader2, size: 48, color: AppColors.accent1),
-            ),
-            const SizedBox(height: 32),
-            Text(
-              "ESTABLISHING MISSION CONTROL LINK...",
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing: 4),
-            ),
-            const SizedBox(height: 48),
-            if (provider.logs.isNotEmpty)
-              FadeInUp(
-                child: Container(
-                  width: 500,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.surfaceVariant),
-                  ),
-                  child: Column(
-                    children: [
-                      ...provider.logs.map((log) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          children: [
-                            Icon(LucideIcons.terminal, size: 12, color: AppColors.accent2),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                log.message,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: log.status == 'error' ? AppColors.error : AppColors.textPrimary,
-                                  fontFamily: 'monospace',
+              const SizedBox(height: 32),
+              Text(
+                "ESTABLISHING MISSION CONTROL LINK...",
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(letterSpacing: 4),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 48),
+              if (provider.logs.isNotEmpty)
+                FadeInUp(
+                  child: Container(
+                    width: 500,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.surfaceVariant),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ...provider.logs.take(8).map((log) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.terminal, size: 12, color: AppColors.accent2),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  log.message,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: log.status == 'error' ? AppColors.error : AppColors.textPrimary,
+                                    fontFamily: 'monospace',
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      )),
-                    ],
+                            ],
+                          ),
+                        )),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+              const SizedBox(height: 80),
+            ],
+          ),
         ),
       );
     }

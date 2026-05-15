@@ -5,3 +5,9 @@ backend/.venv
 backend/.env
 frontend/.env
 *.log
+scratch/
+backend/data/
+backend/test_*.py
+OPSMIND_AUDIT.md
+frontend/.dart_tool/
+frontend/build/

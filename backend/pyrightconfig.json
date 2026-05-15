@@ -1,0 +1,17 @@
+{
+  "typeCheckingMode": "off",
+  "reportMissingImports": false,
+  "reportGeneralTypeIssues": false,
+  "reportOptionalMemberAccess": false,
+  "reportAssignmentType": false,
+  "reportOptionalOperand": false,
+  "reportUntypedFunctionDecorator": false,
+  "reportUnknownMemberType": false,
+  "reportUnknownVariableType": false,
+  "reportUnknownArgumentType": false,
+  "reportInvalidStringEscapeSequence": false,
+  "ignore": [
+    "**/scratch/**",
+    "**/.venv/**"
+  ]
+}

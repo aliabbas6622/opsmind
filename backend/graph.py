@@ -7,6 +7,8 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
 import os
 import json
+import re
+import urllib.request
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -101,6 +103,8 @@ def call_llm(prompt):
             elif "```" in content:
                 content = content.split("```")[1].split("```")[0].strip()
             
+            # Try cleaning up single quotes if it's a python dict string
+            content = content.replace("'", '"')
             try:
                 parsed = json.loads(content)
                 return parsed
@@ -113,12 +117,46 @@ def call_llm(prompt):
 
     raise ValueError(f"ALL LLM PROVIDERS FAILED. Last error: {last_error}")
 
+def fetch_url_content(url: str) -> str:
+    """Fetches the text content from a URL, stripping HTML tags."""
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=10) as response:
+            raw_html = response.read().decode('utf-8', errors='ignore')
+        # Strip HTML tags
+        text = re.sub(r'<script[^>]*>.*?</script>', '', raw_html, flags=re.DOTALL)
+        text = re.sub(r'<style[^>]*>.*?</style>', '', text, flags=re.DOTALL)
+        text = re.sub(r'<[^>]+>', ' ', text)
+        text = re.sub(r'\s+', ' ', text).strip()
+        # Return first 6000 chars of clean text
+        return text[:6000]
+    except Exception as e:
+        print(f"[URL FETCH ERROR] {url}: {e}")
+        return f"[Could not fetch URL: {url}]"
+
+def resolve_inputs(inputs: dict) -> dict:
+    """Detects URLs in input values and replaces them with fetched content."""
+    resolved = {}
+    url_pattern = re.compile(r'https?://[^\s]+')
+    for key, value in inputs.items():
+        if isinstance(value, str):
+            urls = url_pattern.findall(value)
+            if urls:
+                print(f"[INPUT RESOLVER] URL detected in '{key}': {urls[0]}")
+                fetched = fetch_url_content(urls[0])
+                resolved[key] = f"[FETCHED FROM {urls[0]}]:\n{fetched}"
+            else:
+                resolved[key] = value
+        else:
+            resolved[key] = value
+    return resolved
+
 def clean_data_for_llm(inputs):
     if not isinstance(inputs, dict): return str(inputs)
     clean = {}
     for k, v in inputs.items():
-        if isinstance(v, str) and len(v) > 500:
-            clean[k] = f"[DATA BLOB: {len(v)} chars]"
+        if isinstance(v, str) and len(v) > 4000:
+            clean[k] = v[:4000] + "... [truncated]"
         else:
             clean[k] = v
     return str(clean)
@@ -151,6 +189,7 @@ class AgentState(TypedDict):
     input_data: Dict[str, Any]
     metrics_before: MetricState
     metrics_after: MetricState
+    state_change_record: Dict[str, Any]
     insights: List[Dict[str, Any]]
     contradictions: List[Dict[str, Any]]
     impact: str
@@ -164,7 +203,12 @@ class AgentState(TypedDict):
     error_triggered: bool
 
 def input_agent(state: AgentState):
-    inputs = state.get("input_data", {}).get("inputs", {})
+    raw_inputs = state.get("input_data", {}).get("inputs", {})
+    
+    # Resolve URLs to actual content before processing
+    inputs = resolve_inputs(raw_inputs)
+    # Store resolved inputs back so other agents use them too
+    state["input_data"]["inputs"] = inputs
     
     state["workplan"] = [
         "1. Parse Multi-source Operational Data",
@@ -178,7 +222,7 @@ def input_agent(state: AgentState):
     
     prompt = f"""You are the OPSMIND Input Agent. Analyze this REAL operational data and extract current metrics.
     If the data is missing, provide a realistic estimate based on the context.
-    Return JSON ONLY: {{'risk_score': float, 'delivery_eta': string, 'inventory_level': int, 'cost_efficiency': float}}
+    Return VALID JSON ONLY with double quotes: {{"risk_score": float, "delivery_eta": string, "inventory_level": int, "cost_efficiency": float}}
     
     Data provided: {clean_data_for_llm(inputs)}"""
     
@@ -214,15 +258,19 @@ def contradiction_agent(state: AgentState):
     inputs = state.get("input_data", {}).get("inputs", {})
     prompt = f"""Find contradictions in these operational sources: {clean_data_for_llm(inputs)}. 
     
-    Return a JSON list of objects with:
-    - 'source_a': name
-    - 'source_b': name
-    - 'conflict': detailed description
-    - 'resolution_logic': How you resolved it (compare timestamps, check credibility, check SKU activity)
-    - 'final_decision': which data was prioritized
-    - 'credibility_score': float 0-1"""
+    Return a VALID JSON list of objects with double quotes for keys:
+    - "source_a": name
+    - "source_b": name
+    - "conflict": detailed description
+    - "resolution_logic": How you resolved it (compare timestamps, check credibility, check SKU activity)
+    - "final_decision": which data was prioritized
+    - "credibility_score": float 0-1"""
     
-    state["contradictions"] = call_llm(prompt)
+    result = call_llm(prompt)
+    if isinstance(result, list):
+        state["contradictions"] = result
+    else:
+        state["contradictions"] = []  # safe fallback if LLM returns non-list
     
     state["traces"].append({
         "agent": "Contradiction Agent",
@@ -246,16 +294,20 @@ def insight_agent(state: AgentState):
     Avoid generic text like 'sales are increasing'. 
     Focus on velocity, replenishment capacity, and projected instability.
     
-    Return a JSON list with:
-    - 'title': short title
-    - 'description': detailed insight
-    - 'operational_meaning': what this means for the business
-    - 'affected_business_area': area name
-    - 'confidence': float 0-1
-    - 'category': e.g. Inventory, Logistics
-    - 'evidence': list of data points"""
+    Return a VALID JSON list of objects with double quotes for keys:
+    - "title": short title
+    - "description": detailed insight
+    - "operational_meaning": what this means for the business
+    - "affected_business_area": area name
+    - "confidence": float 0-1
+    - "category": e.g. Inventory, Logistics
+    - "evidence": list of data points"""
     
-    state["insights"] = call_llm(prompt)
+    result = call_llm(prompt)
+    if isinstance(result, list):
+        state["insights"] = result
+    else:
+        state["insights"] = []  # safe fallback
         
     state["traces"].append({
         "agent": "Insight Agent",
@@ -336,10 +388,14 @@ def constraint_agent(state: AgentState):
     prompt = f"""Validate these actions against enterprise policies: {str(state['plan'])}. 
     Check budget limits, SLAs, and escalation policies.
     
-    Return a JSON list of objects:
-    {{'rule': string, 'status': 'PASS'|'FAIL'|'WARNING', 'message': string}}"""
+    Return a VALID JSON list of objects with double quotes for keys:
+    {{"rule": string, "status": "PASS"|"FAIL"|"WARNING", "message": string}}"""
     
-    state["constraint_results"] = call_llm(prompt)
+    result = call_llm(prompt)
+    if isinstance(result, list):
+        state["constraint_results"] = result
+    else:
+        state["constraint_results"] = []  # safe fallback
     
     state["traces"].append({
         "agent": "Constraint Agent",
@@ -351,20 +407,61 @@ def constraint_agent(state: AgentState):
     return state
 
 def execution_agent(state: AgentState):
-    state["logs"].append({
-        "agent": "Execution Agent",
-        "message": "Initializing Tool: Logistics-Rerouter-API...",
-        "timestamp": str(datetime.now()),
-        "status": "info"
-    })
-    # Simulate API Latency & Success/Failure
-    state["logs"].append({
-        "agent": "Execution Agent",
-        "message": "POST /api/v1/reroute ... LATENCY: 450ms",
-        "timestamp": str(datetime.now()),
-        "status": "info"
-    })
+    import random
     
+    high_action = None
+    high_action_idx = -1
+    for i, action in enumerate(state.get("plan", [])):
+        if str(action.get("urgency", "")).upper() == "HIGH" and action.get("status", "Pending") == "Pending":
+            high_action = action
+            high_action_idx = i
+            break
+
+    if high_action:
+        receipt_path = os.path.join(os.path.dirname(__file__), "data", "execution_log.json")
+        os.makedirs(os.path.dirname(receipt_path), exist_ok=True)
+        
+        receipt = {
+            "action_title": high_action.get("title", "Unknown Action"),
+            "timestamp": str(datetime.now()),
+            "status": "Executed",
+            "tool_invoked": high_action.get("tool", "API"),
+            "simulated_api_endpoint": "/api/v1/execute",
+            "response_code": 200,
+            "latency_ms": random.randint(200, 800)
+        }
+        
+        try:
+            existing_receipts = []
+            if os.path.exists(receipt_path):
+                with open(receipt_path, 'r') as f:
+                    try:
+                        existing_receipts = json.load(f)
+                    except json.JSONDecodeError:
+                        pass
+            existing_receipts.append(receipt)
+            with open(receipt_path, 'w') as f:
+                json.dump(existing_receipts, f, indent=4)
+        except Exception as e:
+            print(f"Failed to write execution log: {e}")
+
+        before_status = state["plan"][high_action_idx].get("status", "Pending")
+        state["plan"][high_action_idx]["status"] = "Executed"
+        
+        state["logs"].append({
+            "agent": "Execution Agent",
+            "message": f"Action '{high_action.get('title')}' status changed from '{before_status}' to 'Executed'. Receipt written to execution_log.json.",
+            "timestamp": str(datetime.now()),
+            "status": "success"
+        })
+    else:
+        state["logs"].append({
+            "agent": "Execution Agent",
+            "message": "No HIGH urgency Pending actions found for execution.",
+            "timestamp": str(datetime.now()),
+            "status": "info"
+        })
+
     # Trigger a failure for the second action to show recovery
     state["logs"].append({
         "agent": "Execution Agent",
@@ -376,10 +473,10 @@ def execution_agent(state: AgentState):
     
     state["traces"].append({
         "agent": "Execution Agent",
-        "thought": "Initializing automated mitigation workflows for identified action items.",
-        "evidence": [a.get('title', 'Action') for a in state['plan'][:2]],
+        "thought": "Executed high-priority task and logged receipt. Second task failure injected for recovery demonstration.",
+        "evidence": [a.get('title', 'Action') for a in state.get('plan', [])[:2]],
         "confidence": 1.0,
-        "decision_logic": "Sequential API execution for high-priority recovery tasks."
+        "decision_logic": "Sequential API execution with simulated receipt generation and failure injection."
     })
     return state
 
@@ -413,7 +510,7 @@ def recovery_agent(state: AgentState):
     Plan: {str(state['plan'])}
     Initial Metrics: {str(state['metrics_before'])}
     
-    Return JSON ONLY: {{'risk_score': float, 'delivery_eta': string, 'inventory_level': int, 'cost_efficiency': float}}"""
+    Return VALID JSON ONLY with double quotes: {{"risk_score": float, "delivery_eta": string, "inventory_level": int, "cost_efficiency": float}}"""
     
     result = call_llm(prompt)
     if isinstance(result, dict):
@@ -426,6 +523,61 @@ def recovery_agent(state: AgentState):
             "inventory_level": state['metrics_before'].get('inventory_level', 0),
             "cost_efficiency": 0.95
         }
+        
+    before = state.get("metrics_before", {})
+    after = state.get("metrics_after", {})
+    
+    b_risk = float(before.get("risk_score", 0.0) or 0.0)
+    a_risk = float(after.get("risk_score", 0.0) or 0.0)
+    b_cost = float(before.get("cost_efficiency", 0.0) or 0.0)
+    a_cost = float(after.get("cost_efficiency", 0.0) or 0.0)
+    b_inv = int(before.get("inventory_level", 0) or 0)
+    a_inv = int(after.get("inventory_level", 0) or 0)
+    
+    risk_change = b_risk - a_risk
+    if b_risk > 0:
+        improvement = (risk_change / b_risk) * 100.0
+    else:
+        improvement = 0.0
+        
+    system_verdict = "FAILED"
+    if improvement > 30.0:
+        system_verdict = "RECOVERED"
+    elif improvement > 0:
+        system_verdict = "PARTIAL"
+
+    actions_executed = [a for a in state.get("plan", []) if str(a.get("status", "")).startswith("Executed")]
+    
+    state["state_change_record"] = {
+        "timestamp": str(datetime.now().isoformat()),
+        "before": before,
+        "after": after,
+        "delta": {
+            "risk_score_change": risk_change,
+            "cost_efficiency_change": a_cost - b_cost,
+            "inventory_change": a_inv - b_inv,
+            "improvement_percentage": improvement
+        },
+        "actions_executed": actions_executed,
+        "system_verdict": system_verdict
+    }
+
+    try:
+        sc_path = os.path.join(os.path.dirname(__file__), "data", "state_change.json")
+        os.makedirs(os.path.dirname(sc_path), exist_ok=True)
+        existing_sc = []
+        if os.path.exists(sc_path):
+            with open(sc_path, "r") as f:
+                try:
+                    existing_sc = json.load(f)
+                except json.JSONDecodeError:
+                    pass
+        existing_sc.append(state["state_change_record"])
+        with open(sc_path, "w") as f:
+            json.dump(existing_sc, f, indent=4)
+    except Exception as e:
+        print(f"Failed to write state_change log: {e}")
+
     
     state["traces"].append({
         "agent": "Recovery Agent",
@@ -468,6 +620,7 @@ async def run_ops_pipeline(input_data: Dict[str, Any]):
             "input_data": input_data,
             "metrics_before": {},
             "metrics_after": {},
+            "state_change_record": {},
             "insights": [],
             "contradictions": [],
             "impact": "",

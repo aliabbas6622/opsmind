@@ -8,6 +8,7 @@ import '../widgets/agent_graph.dart';
 import '../widgets/reasoning_panel.dart';
 import '../widgets/trace_panel.dart';
 import '../widgets/chat_panel.dart';
+import '../widgets/active_sources_sidebar.dart';
 
 class PipelineScreen extends StatefulWidget {
   const PipelineScreen({super.key});
@@ -15,23 +16,16 @@ class PipelineScreen extends StatefulWidget {
   @override
   State<PipelineScreen> createState() => _PipelineScreenState();
 }
-
 class _PipelineScreenState extends State<PipelineScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final provider = context.read<PipelineProvider>();
-      if (provider.currentStep <= 0 && !provider.isLoading) {
-        provider.runPipeline();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PipelineProvider>();
-    final isFailure = provider.logs.any((l) => l.status == 'error') && provider.currentStep < 7;
+    final bool isFailure = provider.logs.any((l) => l.status == 'error') && provider.currentStep < 8;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -70,9 +64,12 @@ class _PipelineScreenState extends State<PipelineScreen> {
                       // RIGHT: Execution Terminal
                       Container(
                         width: 400,
-                        margin: const EdgeInsets.all(32),
+                        margin: const EdgeInsets.only(top: 32, bottom: 32, right: 32),
                         child: const OpsMindTracePanel(),
                       ),
+                      
+                      // FAR RIGHT: Persistent Active Sources
+                      const ActiveSourcesSidebar(initiallyExpanded: false),
                     ],
                   ),
                 ),
@@ -95,6 +92,9 @@ class _PipelineScreenState extends State<PipelineScreen> {
   }
 
   Widget _buildMissionHeader(BuildContext context, PipelineProvider provider, bool isFailure) {
+    final bool isDone = provider.currentStep >= 9;
+    final double riskPct = (provider.metricsBefore?.riskScore ?? 0) * 100;
+    final int healthPct = (provider.healthScore * 100).toInt();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       decoration: BoxDecoration(
@@ -121,7 +121,7 @@ class _PipelineScreenState extends State<PipelineScreen> {
               ],
             ),
             const SizedBox(width: 32),
-            if (provider.currentStep == 8)
+            if (isDone || provider.currentStep >= 8)
               FadeInRight(
                 child: Padding(
                   padding: const EdgeInsets.only(right: 24),
@@ -138,9 +138,9 @@ class _PipelineScreenState extends State<PipelineScreen> {
               ),
             _buildStatusIndicator(provider, isFailure),
             const SizedBox(width: 24),
-            _buildMetricBadge(context, 'RISK', '${(provider.metricsBefore?.riskScore ?? 0).toInt()}%', AppColors.error),
+            _buildMetricBadge(context, 'RISK', '${riskPct.toStringAsFixed(0)}%', riskPct > 50 ? AppColors.error : AppColors.warning),
             const SizedBox(width: 12),
-            _buildMetricBadge(context, 'HEALTH', '94%', AppColors.success),
+            _buildMetricBadge(context, 'HEALTH', '$healthPct%', AppColors.success),
           ],
         ),
       ),
@@ -151,13 +151,13 @@ class _PipelineScreenState extends State<PipelineScreen> {
     Color color = AppColors.accent1;
     String label = "PROCESSING";
     
-    if (provider.currentStep == 8) {
+    if (provider.currentStep >= 9) {
       color = AppColors.success;
       label = "COMPLETE";
     } else if (isFailure) {
       color = AppColors.error;
       label = "FAILOVER ACTIVE";
-    } else if (provider.currentStep == 7) {
+    } else if (provider.currentStep == 8) {
       color = AppColors.warning;
       label = "RECOVERY";
     }

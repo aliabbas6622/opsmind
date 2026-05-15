@@ -17,6 +17,15 @@ class InputSelectionScreen extends StatefulWidget {
 class _InputSelectionScreenState extends State<InputSelectionScreen> {
   final List<Map<String, dynamic>> _sourceTypes = [
     {
+      'id': 'TEXT',
+      'label': 'Paste Text',
+      'icon': LucideIcons.clipboardPaste,
+      'description': 'Paste any unstructured text — reports, emails, updates.',
+      'credibility': 'DIRECT',
+      'freshness': 'MANUAL',
+      'useDialog': true,
+    },
+    {
       'id': 'PDF',
       'label': 'PDF Reports',
       'icon': LucideIcons.fileText,
@@ -39,6 +48,7 @@ class _InputSelectionScreenState extends State<InputSelectionScreen> {
       'description': 'Global transport and market disruptions.',
       'credibility': 'MEDIUM',
       'freshness': 'REAL-TIME',
+      'useDialog': true,
     },
     {
       'id': 'API',
@@ -47,6 +57,7 @@ class _InputSelectionScreenState extends State<InputSelectionScreen> {
       'description': 'Direct ERP and CRM data streams.',
       'credibility': 'SYSTEM',
       'freshness': 'LIVE',
+      'useDialog': true,
     },
     {
       'id': 'JSON',
@@ -57,20 +68,13 @@ class _InputSelectionScreenState extends State<InputSelectionScreen> {
       'freshness': 'REAL-TIME',
     },
     {
-      'id': 'URL',
-      'label': 'Website URLs',
-      'icon': LucideIcons.globe,
-      'description': 'External market monitoring and port status.',
-      'credibility': 'WEB',
-      'freshness': 'DYNAMIC',
-    },
-    {
       'id': 'NOTES',
       'label': 'Manual Notes',
       'icon': LucideIcons.penTool,
       'description': 'On-the-ground operational intelligence.',
       'credibility': 'FIELD',
       'freshness': 'MANUAL',
+      'useDialog': true,
     },
   ];
 
@@ -78,6 +82,62 @@ class _InputSelectionScreenState extends State<InputSelectionScreen> {
 
   Future<void> _handleSourceAction(Map<String, dynamic> source) async {
     final id = source['id'];
+    debugPrint("OPSMIND: SOURCE CLICKED: $id");
+
+    // Handle input via dialog
+    if (source['useDialog'] == true) {
+      debugPrint("OPSMIND: OPENING DIALOG FOR: $id");
+      final isUrl = id == 'NEWS' || id == 'API';
+      final isNotes = id == 'NOTES';
+      final controller = TextEditingController();
+      final submitted = await showDialog<String>(
+        context: context,
+        barrierDismissible: true,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Row(children: [
+            Icon(isUrl ? LucideIcons.link : (isNotes ? LucideIcons.penTool : LucideIcons.clipboardPaste), color: AppColors.accent2, size: 20),
+            const SizedBox(width: 12),
+            Text(isUrl ? 'Connect External Feed' : (isNotes ? 'Enter Field Intelligence' : 'Paste Operational Text'), style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontSize: 16)),
+          ]),
+          content: SizedBox(
+            width: 560,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: isUrl ? 1 : 12,
+              style: Theme.of(ctx).textTheme.bodyMedium,
+              decoration: InputDecoration(
+                hintText: isUrl ? 'Enter URL (e.g. https://www.arabnews.pk/node/2643617)' : 'Enter operational data here...',
+                hintStyle: TextStyle(color: AppColors.textSecondary.withValues(alpha: 0.6)),
+                filled: true,
+                fillColor: AppColors.background,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.surfaceVariant)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.surfaceVariant)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.accent1)),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CANCEL')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: const Text('INJECT INTO PIPELINE'),
+            ),
+          ],
+        ),
+      );
+      if (submitted != null && submitted.trim().isNotEmpty) {
+        debugPrint("OPSMIND: DATA SUBMITTED FOR $id: ${submitted.length} chars");
+        if (!mounted) return;
+        context.read<PipelineProvider>().setInputData(id, submitted.trim());
+        setState(() {
+          _uploadStates[id] = {'status': 'extracted', 'progress': 1.0, 'name': isUrl ? submitted.trim() : '${submitted.length} chars ingested'};
+        });
+      }
+      return;
+    }
+
     setState(() {
       _uploadStates[id] = {
         'status': 'uploading',
@@ -126,22 +186,8 @@ class _InputSelectionScreenState extends State<InputSelectionScreen> {
          setState(() => _uploadStates.remove(id));
        }
     } else {
-      // For others, just simulate a successful link/note entry for now
-      setState(() {
-        _uploadStates[id] = {
-          'status': 'uploading',
-          'progress': 0.5,
-          'name': 'Connecting to external feed...'
-        };
-      });
-      await Future.delayed(const Duration(seconds: 2));
-      if (!mounted) return;
-      context.read<PipelineProvider>().setInputData(id, "Mock data for $id");
-      setState(() {
-        _uploadStates[id]['status'] = 'extracted';
-        _uploadStates[id]['progress'] = 1.0;
-        _uploadStates[id]['name'] = 'Stream Active';
-      });
+       // Catch-all for any other source types to ensure they are handled or ignored
+       setState(() => _uploadStates.remove(id));
     }
   }
 
@@ -230,7 +276,10 @@ class _InputSelectionScreenState extends State<InputSelectionScreen> {
                   infinite: hasData,
                   animate: hasData,
                   child: ElevatedButton(
-                    onPressed: hasData ? () => Navigator.pushNamed(context, '/pipeline') : null,
+                    onPressed: hasData ? () {
+                      context.read<PipelineProvider>().runPipeline();
+                      Navigator.pushNamed(context, '/pipeline');
+                    } : null,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
                       backgroundColor: hasData ? AppColors.accent2 : AppColors.surfaceVariant,

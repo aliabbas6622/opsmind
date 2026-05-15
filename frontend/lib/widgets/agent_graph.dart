@@ -35,15 +35,15 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
     final currentStep = provider.currentStep;
 
     final nodes = [
-      {'label': 'INPUT', 'icon': LucideIcons.box, 'step': 1},
-      {'label': 'INSIGHT', 'icon': LucideIcons.brainCircuit, 'step': 3},
-      {'label': 'CONFLICT', 'icon': LucideIcons.alertTriangle, 'step': 2},
-      {'label': 'IMPACT', 'icon': LucideIcons.trendingUp, 'step': 4},
-      {'label': 'PLANNING', 'icon': LucideIcons.map, 'step': 5},
-      {'label': 'CONSTRAINT', 'icon': LucideIcons.shieldAlert, 'step': 5}, // Part of planning/validation
-      {'label': 'EXECUTION', 'icon': LucideIcons.playCircle, 'step': 6},
-      {'label': 'RECOVERY', 'icon': LucideIcons.rotateCcw, 'step': 7},
-      {'label': 'OUTCOME', 'icon': LucideIcons.checkCircle, 'step': 8},
+      {'label': 'INPUT',      'icon': LucideIcons.box,          'step': 1},
+      {'label': 'CONFLICT',   'icon': LucideIcons.alertTriangle, 'step': 2},
+      {'label': 'INSIGHT',    'icon': LucideIcons.brainCircuit,  'step': 3},
+      {'label': 'IMPACT',     'icon': LucideIcons.trendingUp,    'step': 4},
+      {'label': 'PLANNING',   'icon': LucideIcons.map,           'step': 5},
+      {'label': 'CONSTRAINT', 'icon': LucideIcons.shieldAlert,   'step': 6},
+      {'label': 'EXECUTION',  'icon': LucideIcons.playCircle,    'step': 7},
+      {'label': 'RECOVERY',   'icon': LucideIcons.rotateCcw,     'step': 8},
+      {'label': 'OUTCOME',    'icon': LucideIcons.checkCircle,   'step': 9},
     ];
 
     return Container(
@@ -73,10 +73,10 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
               children: nodes.map((node) {
                 final step = node['step'] as int;
                 
-                bool isActive = currentStep >= step;
-                bool isProcessing = currentStep == step;
-                bool isError = step == 6 && provider.logs.any((l) => l.status == 'error');
-                bool isRecovery = step == 7 && currentStep == 7;
+                final bool isComplete   = currentStep > step;
+                final bool isProcessing = currentStep == step;
+                final bool isError      = step == 7 && provider.logs.any((l) => l.status == 'error');
+                final bool isRecovery   = step == 8 && currentStep == 8;
 
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
@@ -84,7 +84,7 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
                     context,
                     node['label'] as String,
                     node['icon'] as IconData,
-                    isActive,
+                    isComplete,
                     isProcessing,
                     isError,
                     isRecovery,
@@ -98,11 +98,19 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildNode(BuildContext context, String label, IconData icon, bool isActive, bool isProcessing, bool isError, bool isRecovery) {
-    Color baseColor = isActive ? AppColors.accent2 : AppColors.surfaceVariant;
-    if (isError) baseColor = AppColors.error;
-    if (isRecovery) baseColor = AppColors.warning;
-    if (isProcessing) baseColor = AppColors.accent1;
+  Widget _buildNode(BuildContext context, String label, IconData icon, bool isComplete, bool isProcessing, bool isError, bool isRecovery) {
+    Color baseColor;
+    if (isError) {
+      baseColor = AppColors.error;
+    } else if (isRecovery) {
+      baseColor = AppColors.warning;
+    } else if (isProcessing) {
+      baseColor = AppColors.accent1;
+    } else if (isComplete) {
+      baseColor = AppColors.success;
+    } else {
+      baseColor = AppColors.surfaceVariant;
+    }
 
     return Column(
       children: [
@@ -110,13 +118,17 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
           duration: const Duration(milliseconds: 500),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isProcessing ? baseColor.withValues(alpha: 0.1) : AppColors.surface,
+            color: isProcessing
+                ? baseColor.withValues(alpha: 0.15)
+                : isComplete
+                    ? baseColor.withValues(alpha: 0.08)
+                    : AppColors.surface,
             shape: BoxShape.circle,
             border: Border.all(
               color: baseColor,
               width: isProcessing ? 3 : 2,
             ),
-            boxShadow: isProcessing || isRecovery ? [
+            boxShadow: (isProcessing || isRecovery || isError) ? [
               BoxShadow(
                 color: baseColor.withValues(alpha: 0.4),
                 blurRadius: 15,
@@ -124,7 +136,9 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
               )
             ] : [],
           ),
-          child: Icon(icon, color: baseColor, size: 20),
+          child: isComplete && !isProcessing
+              ? Icon(LucideIcons.check, color: baseColor, size: 20)
+              : Icon(icon, color: baseColor, size: 20),
         ),
         const SizedBox(height: 8),
         Text(
