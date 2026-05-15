@@ -236,61 +236,6 @@ class _OutcomeDashboardScreenState extends State<OutcomeDashboardScreen> {
     ]);
   }
 
-  Widget _buildVerdictCard(BuildContext context, String verdict, double improvement, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Column(children: [
-        Text('SYSTEM VERDICT', style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 12),
-        Text(verdict, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 2)),
-        const SizedBox(height: 12),
-        Stack(alignment: Alignment.center, children: [
-          SizedBox(width: 70, height: 70, child: CircularProgressIndicator(value: improvement / 100.0, strokeWidth: 6, backgroundColor: AppColors.surfaceVariant, color: color)),
-          Text('${improvement.toStringAsFixed(0)}%', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
-        ]),
-        const SizedBox(height: 8),
-        Text('Improvement', style: Theme.of(context).textTheme.bodySmall),
-      ]),
-    );
-  }
-
-  Widget _buildHealthCard(BuildContext context, double score) {
-    final color = score > 0.8 ? AppColors.success : AppColors.warning;
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.surfaceVariant)),
-      child: Column(children: [
-        Text('OPERATIONAL HEALTH', style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 12),
-        Stack(alignment: Alignment.center, children: [
-          SizedBox(width: 70, height: 70, child: CircularProgressIndicator(value: score, strokeWidth: 6, backgroundColor: AppColors.surfaceVariant, color: color)),
-          Text('${(score * 100).toInt()}%', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
-        ]),
-        const SizedBox(height: 8),
-        Text(score > 0.8 ? 'STABILIZED' : 'RECOVERING', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1)),
-      ]),
-    );
-  }
-
-  Widget _buildQuickStat(BuildContext context, String label, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.surfaceVariant)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(height: 12),
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 6),
-        Text(value, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 24)),
-      ]),
-    );
-  }
-
   Widget _buildDeltaBadge(BuildContext context, String label, double delta, bool goodIfPositive) {
     final isGood = goodIfPositive ? delta > 0 : delta > 0;
     final color = isGood ? AppColors.success : AppColors.error;

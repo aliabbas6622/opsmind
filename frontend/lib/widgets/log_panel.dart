@@ -77,7 +77,7 @@ class _LogPanelState extends State<LogPanel> {
   Widget _buildStreamingIndicator() {
     return Row(
       children: [
-        FadeIn(
+        Pulse(
           duration: const Duration(milliseconds: 1000),
           infinite: true,
           child: Container(
