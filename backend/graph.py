@@ -17,7 +17,7 @@ os.environ["GOOGLE_API_KEY"] = os.getenv("GOOGLE_API_KEY", PRIMARY_KEY)
 
 def get_primary_llm():
     try:
-        return ChatGoogleGenerativeAI(model="gemini-flash-latest", temperature=0.7, max_retries=1, timeout=15)
+        return ChatGoogleGenerativeAI(model="gemini-2.0-flash", temperature=0.7, max_retries=1, timeout=15)
     except Exception as e:
         print(f"!!! GEMINI INIT ERROR: {e}")
         return None
