@@ -10,6 +10,10 @@ import json
 import re
 import urllib.request
 from dotenv import load_dotenv
+try:
+    from mock_data import MOCK_RESPONSES
+except ImportError:
+    MOCK_RESPONSES = {}
 
 load_dotenv()
 PRIMARY_KEY = "AIzaSyDaccjnON5RhwckcY7dSy11u1idXtF4CsU"
@@ -65,6 +69,30 @@ def get_fallback_llms():
 
 def call_llm(prompt):
     """Calls LLM with automatic fallback logic."""
+    if os.getenv("MOCK_LLM", "false").lower() == "true":
+        print(f"\n[PIPELINE] >>> MOCK MODE ENABLED")
+        # Check for specific agents in prompt
+        prompt_lower = prompt.lower()
+        if "opsmind input agent" in prompt_lower:
+            agent = "Input Agent"
+        elif "find contradictions in these operational sources" in prompt_lower:
+            agent = "Contradiction Agent"
+        elif "generate non-trivial operational insights" in prompt_lower:
+            agent = "Insight Agent"
+        elif "analyze the impact of current operational status" in prompt_lower:
+            agent = "Impact Agent"
+        elif "create a prioritized action plan" in prompt_lower:
+            agent = "Planning Agent"
+        elif "validate proposed actions against" in prompt_lower or "constraint agent" in prompt_lower:
+            agent = "Constraint Agent"
+        elif "predict the final operational metrics" in prompt_lower:
+            agent = "Recovery Agent"
+        else:
+            agent = "Recovery Agent" # default
+
+        print(f"[PIPELINE] <<< MOCK RESPONSE RETURNED FOR: {agent}")
+        return MOCK_RESPONSES.get(agent, {})
+
     llms = [get_primary_llm()] + get_fallback_llms()
     last_error = None
 

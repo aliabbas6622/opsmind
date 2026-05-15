@@ -26,6 +26,10 @@ client = AsyncIOMotorClient(MONGO_URI)
 db = client.opsmind_db
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
+# In-Memory Fallbacks
+IN_MEMORY_USERS = {}
+IN_MEMORY_HISTORY = []
+
 # Local Backup Configuration
 BACKUP_DIR = "data"
 if not os.path.exists(BACKUP_DIR):
@@ -173,16 +177,24 @@ def create_access_token(data: dict):
 
 @app.post("/auth/signup")
 async def signup(user: User):
-    existing = await db.users.find_one({"username": user.username})
-    if existing:
-        raise HTTPException(status_code=400, detail="Username already registered")
-    
+    try:
+        existing = await db.users.find_one({"username": user.username})
+        if existing:
+            raise HTTPException(status_code=400, detail="Username already registered")
+    except Exception:
+        if user.username in IN_MEMORY_USERS:
+            raise HTTPException(status_code=400, detail="Username already registered")
+
     user_dict = {
         "username": user.username,
         "hashed_password": get_password_hash(user.password),
         "created_at": datetime.now().isoformat()
     }
-    await db.users.insert_one(user_dict)
+
+    try:
+        await db.users.insert_one(user_dict)
+    except Exception:
+        IN_MEMORY_USERS[user.username] = user_dict
     
     # Local Backup
     backup_data = user_dict.copy()
@@ -193,7 +205,11 @@ async def signup(user: User):
 
 @app.post("/auth/login", response_model=Token)
 async def login(user: User):
-    db_user = await db.users.find_one({"username": user.username})
+    try:
+        db_user = await db.users.find_one({"username": user.username})
+    except Exception:
+        db_user = IN_MEMORY_USERS.get(user.username)
+
     if not db_user or not verify_password(user.password, db_user["hashed_password"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
@@ -202,12 +218,22 @@ async def login(user: User):
 
 @app.get("/history")
 async def get_history(username: str):
-    cursor = db.history.find({"username": username}).sort("timestamp", -1)
-    history = await cursor.to_list(length=20)
-    for h in history:
-        h["id"] = str(h["_id"])
-        del h["_id"]
-    return history
+    try:
+        # Check if DB is responsive by timing out quickly
+        cursor = db.history.find({"username": username}).sort("timestamp", -1)
+        history = await asyncio.wait_for(cursor.to_list(length=20), timeout=1.0)
+        for h in history:
+            h["id"] = str(h["_id"])
+            del h["_id"]
+        return history
+    except Exception as e:
+        print(f"DB HISTORY FETCH FAILED: {e}, falling back to in-memory")
+        # Return in-memory history, ensuring no ObjectIds are present
+        results = [h for h in IN_MEMORY_HISTORY if h.get("username") == username][:20]
+        for res in results:
+            if "_id" in res:
+                del res["_id"]
+        return results
 
 @app.get("/")
 async def root():
@@ -309,7 +335,10 @@ async def format_and_save_pipeline_response(result: Dict[str, Any], username: st
         history_entry["username"] = username
         history_entry["timestamp"] = datetime.now().isoformat()
         
-        await db.history.insert_one(history_entry)
+        try:
+            await db.history.insert_one(history_entry)
+        except Exception:
+            IN_MEMORY_HISTORY.insert(0, history_entry)
         local_backup("history_backup.json", history_entry)
     except Exception as save_err:
         print(f"SAVE ERROR: {save_err}")

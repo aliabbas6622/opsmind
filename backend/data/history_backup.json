@@ -227,5 +227,240 @@
         },
         "username": "hamza",
         "timestamp": "2026-05-14T10:49:50.285504"
-    }
-]
+    },
+    {
+        "session_id": "session_1778856444",
+        "metrics_before": {
+            "risk_score": 85.0,
+            "delivery_eta": "12 days",
+            "inventory_level": 450,
+            "cost_efficiency": 0.65
+        },
+        "metrics_after": {
+            "risk_score": 15.0,
+            "delivery_eta": "7 days",
+            "inventory_level": 500,
+            "cost_efficiency": 0.92
+        },
+        "insights": [
+            {
+                "title": "Supply Chain Bottleneck",
+                "description": "Weather in South China Sea affecting all shipments.",
+                "operational_meaning": "Critical delay in A-102 stock.",
+                "affected_business_area": "Logistics",
+                "confidence": 0.9,
+                "category": "Logistics",
+                "evidence": [
+                    "Satellite data"
+                ]
+            }
+        ],
+        "contradictions": [
+            {
+                "source_a": "Logistics",
+                "source_b": "Warehouse",
+                "conflict": "ETA mismatch",
+                "resolution_logic": "Weather delay confirmed by satellite",
+                "final_decision": "Use 15 days ETA",
+                "credibility_score": 0.95
+            }
+        ],
+        "impact_analysis": "The delay in item A-102 will cause a 15% drop in fulfillment rates for the next quarter, leading to a potential loss of $500k.",
+        "plan": [
+            {
+                "title": "Reroute Shipments",
+                "description": "Reroute items via air freight to bypass storm.",
+                "urgency": "HIGH",
+                "cost": "$50k",
+                "owner": "Logistics Mgr",
+                "deadline": "24h",
+                "dependency": "Budget approval",
+                "success_probability": 0.85,
+                "feasibility": 0.9,
+                "impact_score": 0.8,
+                "risk_reduction": 0.5,
+                "status": "Executed",
+                "tool": "FreightAPI"
+            },
+            {
+                "title": "Inventory Buffer Increase",
+                "description": "Increase safety stock for item A-102.",
+                "urgency": "MEDIUM",
+                "cost": "$20k",
+                "owner": "Warehouse Mgr",
+                "deadline": "1 week",
+                "dependency": "None",
+                "success_probability": 0.95,
+                "feasibility": 0.8,
+                "impact_score": 0.6,
+                "risk_reduction": 0.3,
+                "status": "Executed (Recovered)",
+                "tool": "ERP"
+            }
+        ],
+        "traces": [
+            {
+                "agent": "Input Agent",
+                "thought": "Aggregating and normalizing real-time data from user-provided files.",
+                "evidence": [
+                    "weather"
+                ],
+                "confidence": 0.98,
+                "decision_logic": "Used Gemini to extract initial baseline metrics from raw text."
+            },
+            {
+                "agent": "Contradiction Agent",
+                "thought": "Resolving data drift and conflicting reports through multi-vector verification.",
+                "evidence": [
+                    "Timestamp analysis",
+                    "Source credibility weighting"
+                ],
+                "confidence": 0.94,
+                "decision_logic": "Semantic conflict resolution applied."
+            },
+            {
+                "agent": "Insight Agent",
+                "thought": "Identifying non-obvious patterns in demand-replenishment cycles.",
+                "evidence": [
+                    "Cluster analysis",
+                    "Velocity projection"
+                ],
+                "confidence": 0.96,
+                "decision_logic": "Applied zero-shot classification to operational signals."
+            },
+            {
+                "agent": "Impact Agent",
+                "thought": "Calculated systemic exposure based on identified operational anomalies.",
+                "evidence": [
+                    "Risk Score: 85.0"
+                ],
+                "confidence": 0.91,
+                "decision_logic": "Impact simulation based on input metrics."
+            },
+            {
+                "agent": "Planning Agent",
+                "thought": "Orchestrating recovery strategy with cross-functional dependencies.",
+                "evidence": [
+                    "Actions generated: 2"
+                ],
+                "confidence": 0.93,
+                "decision_logic": "Dependency-aware prioritization algorithm."
+            },
+            {
+                "agent": "Constraint Agent",
+                "thought": "Ensuring compliance with organizational SLAs and budgetary thresholds.",
+                "evidence": [
+                    "Escalation Policy",
+                    "Budget API"
+                ],
+                "confidence": 1.0,
+                "decision_logic": "Rule-based validation of the generated plan."
+            },
+            {
+                "agent": "Execution Agent",
+                "thought": "Executed high-priority task and logged receipt. Second task failure injected for recovery demonstration.",
+                "evidence": [
+                    "Reroute Shipments",
+                    "Inventory Buffer Increase"
+                ],
+                "confidence": 1.0,
+                "decision_logic": "Sequential API execution with simulated receipt generation and failure injection."
+            },
+            {
+                "agent": "Recovery Agent",
+                "thought": "System state verified. Recovery protocols confirmed operational stability.",
+                "evidence": [
+                    "Final Risk: 15.0"
+                ],
+                "confidence": 0.97,
+                "decision_logic": "Post-execution metric validation via simulation."
+            }
+        ],
+        "logs": [
+            {
+                "agent": "Input Agent",
+                "message": "Ingested data from 1 sources.",
+                "timestamp": "2026-05-15 14:47:24.064835",
+                "status": "info"
+            },
+            {
+                "agent": "Contradiction Agent",
+                "message": "Detecting cross-source data conflicts...",
+                "timestamp": "2026-05-15 14:47:24.066481",
+                "status": "warning"
+            },
+            {
+                "agent": "Insight Agent",
+                "message": "Synthesizing strategic operational insights...",
+                "timestamp": "2026-05-15 14:47:24.067835",
+                "status": "info"
+            },
+            {
+                "agent": "Impact Agent",
+                "message": "Simulating business impact scenarios...",
+                "timestamp": "2026-05-15 14:47:24.069611",
+                "status": "info"
+            },
+            {
+                "agent": "Planning Agent",
+                "message": "Generating mission-critical action chain...",
+                "timestamp": "2026-05-15 14:47:24.070679",
+                "status": "info"
+            },
+            {
+                "agent": "Constraint Agent",
+                "message": "Validating operational constraints and policies...",
+                "timestamp": "2026-05-15 14:47:24.071828",
+                "status": "info"
+            },
+            {
+                "agent": "Execution Agent",
+                "message": "Action 'Reroute Shipments' status changed from 'Pending' to 'Executed'. Receipt written to execution_log.json.",
+                "timestamp": "2026-05-15 14:47:24.073450",
+                "status": "success"
+            },
+            {
+                "agent": "Execution Agent",
+                "message": "ERP-Inventory-Sync: FAILED [HTTP 503 Service Unavailable]",
+                "timestamp": "2026-05-15 14:47:24.073459",
+                "status": "error"
+            },
+            {
+                "agent": "Recovery Agent",
+                "message": "ALARM: System failure detected. Activating Recovery Protocol.",
+                "timestamp": "2026-05-15 14:47:24.074593",
+                "status": "warning"
+            },
+            {
+                "agent": "Recovery Agent",
+                "message": "Initiating Fallback: Manual Hub Override Sequence...",
+                "timestamp": "2026-05-15 14:47:24.074604",
+                "status": "info"
+            },
+            {
+                "agent": "Recovery Agent",
+                "message": "RETRY 1: Logistics-Gateway-V2 ... SUCCESS",
+                "timestamp": "2026-05-15 14:47:24.074607",
+                "status": "success"
+            }
+        ],
+        "workplan": [
+            "1. Parse Multi-source Operational Data",
+            "2. Resolve Data Contradictions",
+            "3. Extract Patterns & Anomalies",
+            "4. Conduct Impact Simulation",
+            "5. Generate Ranked Action Plan",
+            "6. Execute Autonomous Mitigation",
+            "7. Verify System State Recovery"
+        ],
+        "constraint_results": [],
+        "final_state": {
+            "system_status": "Restored",
+            "risk_level": "Mitigated",
+            "recovery_status": "Success",
+            "operational_health": 0.85
+        },
+        "state_change_record": null,
+        "username": "jules",
+        "timestamp": "2026-05-15T14:47:24.077386",
+        "_id":
