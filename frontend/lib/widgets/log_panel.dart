@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:animate_do/animate_do.dart';
 import '../theme.dart';
 import '../providers/pipeline_provider.dart';
 
@@ -46,11 +47,14 @@ class _LogPanelState extends State<LogPanel> {
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Colors.white10)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.terminal, size: 16, color: AppColors.textSecondary),
-                SizedBox(width: 10),
-                Text("OPERATIONAL LOGS", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                const Icon(Icons.terminal, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 10),
+                const Text("OPERATIONAL LOGS", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                const Spacer(),
+                if (provider.isLoading)
+                  _buildStreamingIndicator(),
               ],
             ),
           ),
@@ -67,6 +71,27 @@ class _LogPanelState extends State<LogPanel> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStreamingIndicator() {
+    return Row(
+      children: [
+        FadeIn(
+          duration: const Duration(milliseconds: 1000),
+          infinite: true,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: AppColors.success,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Text("LIVE STREAMING", style: TextStyle(fontSize: 8, color: AppColors.success, fontWeight: FontWeight.bold)),
+      ],
     );
   }
 

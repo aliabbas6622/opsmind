@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../providers/pipeline_provider.dart';
 import '../widgets/chat_panel.dart';
 import '../widgets/active_sources_sidebar.dart';
+import '../widgets/gauge_chart.dart';
 
 class OutcomeDashboardScreen extends StatefulWidget {
   const OutcomeDashboardScreen({super.key});
@@ -100,22 +101,47 @@ class _OutcomeDashboardScreenState extends State<OutcomeDashboardScreen> {
             )),
             const SizedBox(height: 40),
 
-            // ─── SYSTEM VERDICT + IMPROVEMENT ───
-            if (scr != null) FadeInUp(
-              child: Row(
-                children: [
-                  Expanded(child: _buildVerdictCard(context, verdict, improvement, verdictColor)),
-                  const SizedBox(width: 24),
-                  Expanded(child: _buildHealthCard(context, provider.healthScore)),
-                  const SizedBox(width: 24),
-                  Expanded(child: _buildQuickStat(context, 'RISK MITIGATED',
-                    '${(before.riskScore - after.riskScore).abs().toStringAsFixed(1)}pts',
-                    LucideIcons.shield, AppColors.success)),
-                  const SizedBox(width: 24),
-                  Expanded(child: _buildQuickStat(context, 'ACTIONS TAKEN',
-                    '${provider.plan.where((a) => a.status.startsWith("Executed")).length}',
-                    LucideIcons.zap, AppColors.accent2)),
-                ],
+            // ─── HEALTH GAUGE ───
+            FadeInUp(
+              delay: const Duration(milliseconds: 200),
+              child: Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.surfaceVariant),
+                ),
+                child: Row(
+                  children: [
+                    GaugeChart(value: provider.healthScore, label: "Operational Health"),
+                    const SizedBox(width: 48),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("SYSTEM VERDICT", style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 2, color: AppColors.textSecondary)),
+                          const SizedBox(height: 8),
+                          Text(
+                            verdict == "RECOVERED"
+                              ? "Operational Stability Restored. All critical risks mitigated."
+                              : "Partial Recovery achieved. Some manual oversight required.",
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              _buildVerdictBadge(verdict, verdictColor),
+                              const SizedBox(width: 12),
+                              _buildMiniStatBadge(context, "IMPROVEMENT", "+${improvement.toStringAsFixed(1)}%", AppColors.success),
+                              const SizedBox(width: 12),
+                              _buildMiniStatBadge(context, "RISK REDUCTION", "${(before.riskScore - after.riskScore).abs().toStringAsFixed(1)}pts", AppColors.success),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 40),
@@ -515,6 +541,39 @@ class _OutcomeDashboardScreenState extends State<OutcomeDashboardScreen> {
           Text(c['message'] ?? '', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11)),
         ])),
       ]),
+    );
+  }
+
+  Widget _buildVerdictBadge(String verdict, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        verdict,
+        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1),
+      ),
+    );
+  }
+
+  Widget _buildMiniStatBadge(BuildContext context, String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 8, color: AppColors.textSecondary, fontWeight: FontWeight.bold)),
+          Text(value, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)),
+        ],
+      ),
     );
   }
 

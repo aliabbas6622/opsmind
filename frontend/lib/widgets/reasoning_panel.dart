@@ -5,6 +5,7 @@ import 'package:animate_do/animate_do.dart';
 import '../theme.dart';
 import '../providers/pipeline_provider.dart';
 import 'system_state_dashboard.dart';
+import 'typing_text.dart';
 import 'action_table.dart';
 
 class ReasoningPanel extends StatelessWidget {
@@ -249,7 +250,7 @@ class ReasoningPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Text(c.conflict, style: Theme.of(context).textTheme.bodyMedium),
+            TypingText(text: c.conflict, style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 16),
             Text(
               "RESOLUTION LOGIC:",
@@ -332,7 +333,7 @@ class ReasoningPanel extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text(insight.description, style: Theme.of(context).textTheme.bodyMedium),
+                      TypingText(text: insight.description, style: Theme.of(context).textTheme.bodyMedium),
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -396,8 +397,8 @@ class ReasoningPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            analysis,
+          TypingText(
+            text: analysis,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.6),
           ),
         ],

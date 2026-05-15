@@ -114,31 +114,41 @@ class _AgentGraphState extends State<AgentGraph> with SingleTickerProviderStateM
 
     return Column(
       children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 500),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isProcessing
-                ? baseColor.withValues(alpha: 0.15)
-                : isComplete
-                    ? baseColor.withValues(alpha: 0.08)
-                    : AppColors.surface,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: baseColor,
-              width: isProcessing ? 3 : 2,
-            ),
-            boxShadow: (isProcessing || isRecovery || isError) ? [
-              BoxShadow(
-                color: baseColor.withValues(alpha: 0.4),
-                blurRadius: 15,
-                spreadRadius: 2,
-              )
-            ] : [],
-          ),
-          child: isComplete && !isProcessing
-              ? Icon(LucideIcons.check, color: baseColor, size: 20)
-              : Icon(icon, color: baseColor, size: 20),
+        AnimatedBuilder(
+          animation: _animationController,
+          builder: (context, child) {
+            final scaleValue = isProcessing ? (1.0 + 0.1 * (0.5 - (0.5 - _animationController.value).abs() * 2)) : 1.0;
+
+            return Transform.scale(
+              scale: scaleValue,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 500),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isProcessing
+                      ? baseColor.withValues(alpha: 0.15)
+                      : isComplete
+                          ? baseColor.withValues(alpha: 0.08)
+                          : AppColors.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: baseColor,
+                    width: isProcessing ? 3 : 2,
+                  ),
+                  boxShadow: (isProcessing || isRecovery || isError) ? [
+                    BoxShadow(
+                      color: baseColor.withValues(alpha: 0.4),
+                      blurRadius: 10 + 10 * _animationController.value,
+                      spreadRadius: 1 + 2 * _animationController.value,
+                    )
+                  ] : [],
+                ),
+                child: isComplete && !isProcessing
+                    ? Icon(LucideIcons.check, color: baseColor, size: 20)
+                    : Icon(icon, color: baseColor, size: 20),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 8),
         Text(
@@ -180,10 +190,6 @@ class _WorkflowLinePainter extends CustomPainter {
 
       // Draw animated flow if active
       if (currentStep > i) {
-        final path = Path();
-        path.moveTo(centerX, startY);
-        path.lineTo(centerX, endY);
-        
         // Animated dash effect
         final dashOffset = progress * 40;
         final dashPaint = Paint()
